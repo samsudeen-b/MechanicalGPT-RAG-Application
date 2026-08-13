@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MechanicalGPT — Industrial Maintenance Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --graphite: #1c1f24;
+    --graphite-panel: #23272e;
+    --graphite-line: #34393f;
+    --amber: #ffb02e;
+    --amber-dim: #b8791f;
+    --paper: #e8e6df;
+    --paper-dim: #9a9d9f;
+    --ok-green: #6fbf73;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:var(--graphite);
+    color:var(--paper);
+    font-family:'Space Grotesk', sans-serif;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+
+  /* ---------- Header: instrument-panel strip ---------- */
+  header{
+    border-bottom:1px solid var(--graphite-line);
+    padding:22px 28px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:
+      linear-gradient(180deg, rgba(255,176,46,0.04), transparent 60%),
+      var(--graphite);
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .brand-mark{
+    width:38px; height:38px;
+    border:2px solid var(--amber);
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    flex-shrink:0;
+  }
+  .brand-mark::before{
+    content:"";
+    width:6px; height:6px;
+    background:var(--amber);
+    border-radius:50%;
+  }
+  .brand-mark::after{
+    content:"";
+    position:absolute;
+    top:-2px; left:50%;
+    width:2px; height:14px;
+    background:var(--amber);
+    transform-origin:bottom center;
+    transform:translateX(-50%) rotate(35deg);
+    animation:needle-settle 1.8s ease-out infinite;
+  }
+  @keyframes needle-settle{
+    0%{ transform:translateX(-50%) rotate(35deg); }
+    50%{ transform:translateX(-50%) rotate(-10deg); }
+    100%{ transform:translateX(-50%) rotate(35deg); }
+  }
+  .brand-text h1{
+    margin:0; font-size:20px; font-weight:700; letter-spacing:0.3px;
+  }
+  .brand-text p{
+    margin:2px 0 0; font-size:12.5px; color:var(--paper-dim);
+    font-family:'JetBrains Mono', monospace;
+  }
+  .status{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    color:var(--paper-dim);
+    display:flex; align-items:center; gap:8px;
+  }
+  .status-dot{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--ok-green);
+    box-shadow:0 0 8px var(--ok-green);
+  }
+  .status-dot.offline{ background:#d9603f; box-shadow:0 0 8px #d9603f; }
+
+  /* ---------- Main layout ---------- */
+  main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    max-width:820px;
+    width:100%;
+    margin:0 auto;
+    padding:28px 20px 140px;
+  }
+
+  .empty-state{
+    margin:auto;
+    text-align:center;
+    color:var(--paper-dim);
+    max-width:420px;
+  }
+  .empty-state .gauge-eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--amber-dim);
+    margin-bottom:10px;
+  }
+  .empty-state h2{
+    color:var(--paper);
+    font-size:22px;
+    margin:0 0 10px;
+  }
+  .empty-state p{ font-size:14px; line-height:1.6; }
+
+  /* ---------- Chat turns ---------- */
+  .turn{ margin-bottom:22px; }
+  .turn-question{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    color:var(--amber);
+    display:flex;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .turn-question::before{ content:"›"; color:var(--amber-dim); }
+
+  .readout-panel{
+    background:var(--graphite-panel);
+    border:1px solid var(--graphite-line);
+    border-left:3px solid var(--amber);
+    border-radius:4px;
+    padding:18px 20px;
+    position:relative;
+    overflow:hidden;
+    animation:panel-in 0.35s ease-out;
+  }
+  @keyframes panel-in{
+    from{ opacity:0; transform:translateY(6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .readout-panel::before{
+    content:"";
+    position:absolute; inset:0;
+    background:repeating-linear-gradient(
+      0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px,
+      transparent 1px, transparent 3px
+    );
+    pointer-events:none;
+  }
+  .answer-text{
+    font-size:15px; line-height:1.65; color:var(--paper);
+    white-space:pre-wrap;
+    position:relative;
+  }
+
+  .sources{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px dashed var(--graphite-line);
+    font-family:'JetBrains Mono', monospace;
+    font-size:11.5px;
+    color:var(--paper-dim);
+  }
+  .sources .sources-label{
+    color:var(--amber-dim);
+    letter-spacing:1px;
+    text-transform:uppercase;
+    margin-bottom:6px;
+    display:block;
+  }
+  .source-chip{
+    display:inline-block;
+    background:rgba(255,176,46,0.08);
+    border:1px solid rgba(255,176,46,0.25);
+    border-radius:3px;
+    padding:3px 8px;
+    margin:2px 4px 2px 0;
+  }
+  .retrieval-time{
+    float:right;
+    color:var(--paper-dim);
+  }
+
+  .loading{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    color:var(--paper-dim);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .loading .dots span{
+    animation:blink 1.2s infinite;
+    animation-delay:calc(var(--i) * 0.2s);
+  }
+  .loading .dots span:nth-child(1){ --i:0; }
+  .loading .dots span:nth-child(2){ --i:1; }
+  .loading .dots span:nth-child(3){ --i:2; }
+  @keyframes blink{ 0%,80%,100%{ opacity:0.2; } 40%{ opacity:1; } }
+
+  .error-panel{
+    border-left-color:#d9603f;
+    color:#f0b6a4;
+  }
+
+  /* ---------- Input bar ---------- */
+  .input-dock{
+    position:fixed;
+    bottom:0; left:0; right:0;
+    padding:18px 20px 22px;
+    background:linear-gradient(180deg, transparent, var(--graphite) 30%);
+  }
+  .input-shell{
+    max-width:820px;
+    margin:0 auto;
+    display:flex;
+    gap:10px;
+    background:var(--graphite-panel);
+    border:1px solid var(--graphite-line);
+    border-radius:8px;
+    padding:6px 6px 6px 16px;
+  }
+  .input-shell:focus-within{
+    border-color:var(--amber-dim);
+  }
+  #question-input{
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--paper);
+    font-family:'Space Grotesk', sans-serif;
+    font-size:14.5px;
+    padding:10px 0;
+  }
+  #question-input::placeholder{ color:var(--paper-dim); }
+  #send-btn{
+    background:var(--amber);
+    color:#1c1408;
+    border:none;
+    border-radius:6px;
+    padding:0 20px;
+    font-family:'JetBrains Mono', monospace;
+    font-weight:600;
+    font-size:12.5px;
+    letter-spacing:0.5px;
+    cursor:pointer;
+    transition:background 0.15s ease;
+  }
+  #send-btn:hover{ background:#ffc158; }
+  #send-btn:disabled{ background:var(--graphite-line); color:var(--paper-dim); cursor:not-allowed; }
+
+  @media (max-width: 600px){
+    header{ padding:16px 18px; }
+    main{ padding:20px 14px 130px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div class="brand-text">
+      <h1>MechanicalGPT</h1>
+      <p>Industrial maintenance assistant</p>
+    </div>
+  </div>
+  <div class="status">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">Checking backend…</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="empty-state" id="empty-state">
+    <div class="gauge-eyebrow">Standby</div>
+    <h2>Ask about the equipment manual</h2>
+    <p>Retrieval runs against your indexed PDF manuals, and answers are grounded strictly in the retrieved excerpts — with source page citations attached.</p>
+  </div>
+</main>
+
+<div class="input-dock">
+  <div class="input-shell">
+    <input
+      id="question-input"
+      type="text"
+      placeholder="e.g. Why does the hydraulic pump lose pressure under load?"
+      autocomplete="off"
+    />
+    <button id="send-btn">ASK →</button>
+  </div>
+</div>
+
+<script>
+  const API_URL = "http://localhost:8001";
+
+  const mainEl = document.getElementById("main");
+  const emptyState = document.getElementById("empty-state");
+  const input = document.getElementById("question-input");
+  const sendBtn = document.getElementById("send-btn");
+  const statusDot = document.getElementById("status-dot");
+  const statusText = document.getElementById("status-text");
+
+  async function checkHealth() {
+    try {
+      const res = await fetch(`${API_URL}/health`);
+      const data = await res.json();
+      if (data.index_loaded) {
+        statusDot.classList.remove("offline");
+        statusText.textContent = `Online · ${data.chunks_indexed} chunks indexed`;
+      } else {
+        statusDot.classList.add("offline");
+        statusText.textContent = "Backend up, no manual indexed";
+      }
+    } catch (e) {
+      statusDot.classList.add("offline");
+      statusText.textContent = "Backend offline";
+    }
+  }
+  checkHealth();
+
+  function addQuestionTurn(question) {
+    if (emptyState) emptyState.remove();
+
+    const turn = document.createElement("div");
+    turn.className = "turn";
+
+    const qEl = document.createElement("div");
+    qEl.className = "turn-question";
+    qEl.textContent = question;
+    turn.appendChild(qEl);
+
+    const panel = document.createElement("div");
+    panel.className = "readout-panel";
+    panel.innerHTML = `
+      <div class="loading">
+        <span>Retrieving & generating</span>
+        <span class="dots"><span>.</span><span>.</span><span>.</span></span>
+      </div>
+    `;
+    turn.appendChild(panel);
+
+    mainEl.appendChild(turn);
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    return panel;
+  }
+
+  function renderAnswer(panel, data) {
+    const sourcesHtml = data.sources.length
+      ? data.sources.map(s => `<span class="source-chip">${s.source} · p.${s.page}</span>`).join("")
+      : `<span class="source-chip">no sources retrieved</span>`;
+
+    panel.innerHTML = `
+      <div class="answer-text">${escapeHtml(data.answer)}</div>
+      <div class="sources">
+        <span class="retrieval-time">${data.retrieval_seconds.toFixed(2)}s retrieval</span>
+        <span class="sources-label">Sources</span>
+        ${sourcesHtml}
+      </div>
+    `;
+  }
+
+  function renderError(panel, message) {
+    panel.classList.add("error-panel");
+    panel.innerHTML = `<div class="answer-text">⚠ ${escapeHtml(message)}</div>`;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  async function askQuestion() {
+    const question = input.value.trim();
+    if (!question) return;
+
+    input.value = "";
+    sendBtn.disabled = true;
+
+    const panel = addQuestionTurn(question);
+
+    try {
+      const res = await fetch(`${API_URL}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `Server error (${res.status})`);
+      }
+
+      const data = await res.json();
+      renderAnswer(panel, data);
+    } catch (err) {
+      renderError(panel, err.message || "Could not reach the backend.");
+    } finally {
+      sendBtn.disabled = false;
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    }
+  }
+
+  sendBtn.addEventListener("click", askQuestion);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") askQuestion();
+  });
+</script>
+
+</body>
+</html>
